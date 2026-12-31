@@ -288,7 +288,7 @@
         '<div class="porow"><span>Porsjoner</span><span class="step"><button type="button" class="sb" data-portions="' + esc(d.key) + '" data-d="-0.5" aria-label="Færre porsjoner">−</button><span class="sq">' + L.fmtNum(d.portions) + '</span><button type="button" class="sb" data-portions="' + esc(d.key) + '" data-d="0.5" aria-label="Flere porsjoner">+</button></span></div>' +
         '<button class="btn startcook" type="button" data-cook="' + esc(d.key) + '">Start matlagingen</button>' +
         '<div><h3>Ingredienser</h3><ul>' + r.ing.map(x => '<li>' + esc(L.ingText(x, d.portions)) + (x.add ? ' <span class="chip add">tillegg</span>' : '') + '</li>').join('') + '</ul></div>' +
-        '<div><h3>Fremgangsmåte</h3><ol class="steps">' + r.steps.map(x => { const o = L.stepObj(x); return '<li>' + (o.h ? '<b>' + esc(o.h) + '.</b> ' : '') + esc(L.stepText(o, r, d.portions)) + (o.m ? ' <span class="chip">' + o.m + ' min</span>' : '') + '</li>'; }).join('') + '</ol></div>' +
+        '<div><h3>Fremgangsmåte</h3><ol class="steps">' + r.steps.filter(x => !x.list).map(x => { const o = L.stepObj(x); return '<li>' + (o.h ? '<b>' + esc(o.h) + '.</b> ' : '') + esc(L.stepText(o, r, d.portions)) + (o.m ? ' <span class="chip">' + o.m + ' min</span>' : '') + '</li>'; }).join('') + '</ol></div>' +
         (r.src ? '<p class="src">Kilde: <a href="' + esc(r.src) + '" target="_blank" rel="noopener">' + esc(r.srcName || 'oppskriften') + '</a>' + (r.serves && r.serves !== 2.5 ? ', omregnet fra ' + r.serves + ' porsjoner' : '') + '.' + (r.note ? ' ' + esc(r.note) : '') + '</p>' : '') +
         '<div class="daybtns"><button class="btn" type="button" data-swap="' + esc(d.key) + '">Bytt middag</button>' +
         (d.swapped && w.recipes[d.original] ? '<button class="ghost" type="button" data-unswap="' + esc(d.key) + '">Tilbake til opprinnelig</button>' : '') +
@@ -693,11 +693,17 @@
 
 
   // ---------- Matlagingsmodus ----------
-  const C = { key: null, i: 0, timers: {}, tick: null, wake: null, audio: null };
+  const C = { key: null, i: 0, timers: {}, tick: null, wake: null, audio: null, shown: null };
+  // Avkryssing i «Finn fram»: huskes på denne telefonen, per uke, dag og oppskrift
+  let CK = (() => { try { return JSON.parse(ls.get('cookck') || '{}') || {}; } catch (e) { return {}; } })();
+  function ckBase(d, r) { return (S.plan ? S.plan.weekId : '') + '|' + d.key + '|' + r.id + '|'; }
+  function ckRow(id, text) { return '<li><button type="button" class="cck" data-ck="' + esc(id) + '" aria-pressed="' + !!CK[id] + '"><span class="box">' + CHECK_SVG + '</span><span>' + esc(text) + '</span></button></li>'; }
   function cookData() {
     const w = week(); if (!w) return null;
     const d = w.days.find(x => x.key === C.key); if (!d || !d.r) return null;
-    const steps = [{ h: 'Finn fram', t: null, m: null, ing: true }].concat(d.r.steps.map(L.stepObj));
+    const own = d.r.steps.map(L.stepObj);
+    // Oppskrifter med egne «Finn fram»-steg (list) får ikke den samlede lista først
+    const steps = own.some(x => x.list) ? own : [{ h: 'Finn fram', t: null, m: null, ing: true }].concat(own);
     return { d, r: d.r, steps };
   }
   function fmtClock(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
@@ -709,7 +715,8 @@
     const { d, r, steps } = cd; C.i = Math.min(C.i, steps.length - 1);
     const st = steps[C.i], tid = C.key + ':' + C.i, t = C.timers[tid];
     let body = '<h2 class="ch">' + esc(st.h || ('Steg ' + C.i)) + '</h2>';
-    if (st.ing) body += '<p class="cport">' + L.fmtNum(d.portions) + ' porsjoner</p><ul class="cing">' + r.ing.map(x => '<li>' + esc(L.ingText(x, d.portions)) + '</li>').join('') + '</ul>';
+    if (st.ing) body += '<p class="cport">' + L.fmtNum(d.portions) + ' porsjoner</p><ul class="cing">' + r.ing.map((x, i) => ckRow(ckBase(d, r) + 'ing|' + i, L.ingText(x, d.portions))).join('') + '</ul>';
+    else if (st.list) body += (st.t ? '<p class="cport">' + esc(st.t) + '</p>' : '') + st.list.map(g => (g.g ? '<h3 class="cgr">' + esc(g.g) + '</h3>' : '') + '<ul class="cing">' + g.i.map(x => ckRow(ckBase(d, r) + st.h + '|' + (g.g || '') + '|' + x, x)).join('') + '</ul>').join('');
     else body += '<p class="ct">' + esc(L.stepText(st, r, d.portions)) + '</p>';
     let timer = '';
     if (st.m) {
@@ -724,11 +731,13 @@
       const i = Number(k.split(':')[1]); const left = v.end - Date.now();
       return '<button type="button" class="chip run' + (left <= 0 ? ' done' : '') + '" data-goto="' + i + '">' + esc(steps[i].h) + ' ' + (left <= 0 ? 'ferdig' : fmtClock(left)) + '</button>';
     }).join('');
+    const oldBody = el.querySelector('.cbody'), top = oldBody && C.shown === tid ? oldBody.scrollTop : 0; C.shown = tid;
     el.innerHTML = '<div class="ctop"><span class="cname">' + esc(r.name) + '</span><button type="button" class="cx" data-cookclose aria-label="Lukk matlagingen">×</button></div>' +
       '<div class="cprog">' + steps.map((x, i) => '<i class="' + (i <= C.i ? 'on' : '') + '"></i>').join('') + '</div>' +
       (running ? '<div class="crun">' + running + '</div>' : '') +
-      '<div class="cbody">' + body + timer + '</div>' +
+      '<div class="cbody' + (st.ing || st.list ? ' clist' : '') + '">' + body + timer + '</div>' +
       '<div class="cnav"><button type="button" class="cnb" data-nav="-1" ' + (C.i === 0 ? 'disabled' : '') + ' aria-label="Forrige steg">‹</button><span>' + (C.i + 1) + ' av ' + steps.length + '</span><button type="button" class="cnb" data-nav="1" ' + (C.i === steps.length - 1 ? 'disabled' : '') + ' aria-label="Neste steg">›</button></div>';
+    if (top) el.querySelector('.cbody').scrollTop = top;
   }
   function beep() {
     try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 400]); } catch (e) { }
@@ -757,6 +766,12 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && C.key) wakeLock(true); });
   $('cook').addEventListener('click', e => {
     if (e.target.closest('[data-cookclose]')) { closeCook(); return; }
+    const ck = e.target.closest('[data-ck]');
+    if (ck) {
+      const id = ck.dataset.ck; if (CK[id]) delete CK[id]; else CK[id] = 1;
+      const wk = (S.plan ? S.plan.weekId : '') + '|'; Object.keys(CK).forEach(k => { if (!k.startsWith(wk)) delete CK[k]; });
+      ls.set('cookck', JSON.stringify(CK)); ck.setAttribute('aria-pressed', String(!!CK[id])); return;
+    }
     const n = e.target.closest('[data-nav]'); if (n) { C.i += Number(n.dataset.nav); renderCook(); return; }
     const g = e.target.closest('[data-goto]'); if (g) { C.i = Number(g.dataset.goto); renderCook(); return; }
     const tb = e.target.closest('[data-timer]'); if (!tb) return;
