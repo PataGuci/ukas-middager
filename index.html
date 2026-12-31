@@ -205,7 +205,14 @@ ol.steps b{font-weight:700}
 .ch{font-family:var(--f-display);font-size:30px;margin:0;text-wrap:balance}
 .ct{font-size:22px;line-height:1.4;max-width:32ch;margin:0}
 .cport{margin:0;color:#9fb0a6;font-family:var(--f-mono)}
-.cing{list-style:none;margin:0;padding:0;font-size:19px;line-height:1.5;text-align:left;display:grid;gap:4px}
+.cing{list-style:none;margin:0;padding:0;font-size:19px;line-height:1.35;text-align:left;display:grid;gap:0;width:100%;max-width:26rem}
+.cbody.clist{justify-content:flex-start;gap:12px}
+.cgr{font-family:var(--f-mono);font-weight:500;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#9fb0a6;margin:8px 0 -6px;width:100%;max-width:26rem;text-align:left}
+.cck{width:100%;display:grid;grid-template-columns:28px 1fr;align-items:center;gap:12px;min-height:48px;padding:6px 0;background:none;border:0;border-bottom:1px solid #2a332e;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.cck .box{border-color:#9fb0a6}
+.cck[aria-pressed=true]{color:#8a9a90;text-decoration:line-through}
+.cck[aria-pressed=true] .box{background:#5cbf8c;border-color:#5cbf8c}
+.cck[aria-pressed=true] .box svg{opacity:1;color:#08140e}
 .ctimer{display:grid;justify-items:center;gap:14px;margin-top:10px}
 .cclock{font-family:var(--f-display);font-size:76px;font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .ctimer.done .cclock{color:#ffcf9c}
@@ -436,6 +443,6 @@ svg.bigc .ax{stroke:var(--line);stroke-width:1}
 <div class="sheet hidden" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="panel"><header><h2 id="sheetTitle">Bytt middag</h2><button class="ghost" type="button" id="sheetClose">Lukk</button></header><div class="scroll" id="sheetBody"></div></div></div>
 
 <script src="lib.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
